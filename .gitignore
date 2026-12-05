@@ -1,0 +1,9 @@
+.pio/
+.vscode/
+tools/fontconvert/fontconvert
+tools/fontconvert/*.o
+__pycache__/
+include/secrets.h
+.venv/
+.claude/
+get-platformio.py
