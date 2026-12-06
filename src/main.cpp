@@ -414,15 +414,16 @@ render::BatteryReading readBattery() {
   return reading;
 }
 
+// Read once per boot, in setup() before the display and radio power up:
+// both draw enough to sag the voltage.
+render::BatteryReading bootBattery;
+
 // Full redraw: sensor + weather + calendar + render + panel update. Used
 // for the normal scheduled refresh and for both button overrides -- there's
 // no distinction between "scheduled" and "manual" draws. Takes a few seconds (network fetches + the panel's own
 // refresh) -- not instant, whichever triggers it.
 void refreshDashboard() {
-  // Battery first, before the radio's on -- WiFi's current draw sags the
-  // reading.
   render::IndoorReading indoor = readSensor();
-  render::BatteryReading battery = readBattery();
 
   // Per-phase timings, since awake time is what the battery pays for.
   unsigned long phaseStart = millis();
@@ -484,7 +485,7 @@ void refreshDashboard() {
                          // Demo mode always lists empty days -- showing
                          // one is part of the point (see DEMO_EVENTS).
                          settings::showEmptyDays() || schedule.isDemo, now,
-                         indoor, battery,
+                         indoor, bootBattery,
                          deviceIp.c_str(), settings_server::password());
   epaper.update();
   Serial.printf("Timing: draw + panel update %lu ms\n", millis() - phaseStart);
@@ -623,6 +624,14 @@ void goToSleep() {
   gpio_hold_en((gpio_num_t)BATTERY_ENABLE_PIN);
   digitalWrite(LED_PIN, LED_OFF);
   gpio_hold_en((gpio_num_t)LED_PIN);
+#ifdef BOARD_E1003
+  // Cut the display's power too; e-paper keeps its image without it.
+  for (int pin : {board::PANEL_ENABLE_PIN, board::ITE_ENABLE_PIN}) {
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, LOW);
+    gpio_hold_en((gpio_num_t)pin);
+  }
+#endif
 
   // Any button wakes. GPIO 3/4/5 are RTC-capable on the ESP32-S3, which
   // is what lets ext1 watch them; the internal pull-ups need the RTC
@@ -661,6 +670,10 @@ void setup() {
   // Undo goToSleep()'s pin setup before reconfiguring these pins.
   gpio_hold_dis((gpio_num_t)BATTERY_ENABLE_PIN);
   gpio_hold_dis((gpio_num_t)LED_PIN);
+#ifdef BOARD_E1003
+  gpio_hold_dis((gpio_num_t)board::PANEL_ENABLE_PIN);
+  gpio_hold_dis((gpio_num_t)board::ITE_ENABLE_PIN);
+#endif
   for (int pin : {BUTTON_KEY0, BUTTON_KEY1, BUTTON_KEY2})
     rtc_gpio_deinit((gpio_num_t)pin);
 
@@ -687,6 +700,8 @@ void setup() {
   // NTP failing on every boot (3/3; 0 failures without it) -- cause not
   // pinned down, but neither call is needed.
 
+  bootBattery = readBattery();
+
   Wire.begin(SENSOR_SDA, SENSOR_SCL);
   sht4x.begin(Wire, SHT4X_ADDR);
   seedClockFromRtc(cause); // same I2C bus as the SHT4x
@@ -695,6 +710,15 @@ void setup() {
   applyTimezone();
 
 #ifdef EPAPER_ENABLE
+#ifdef BOARD_E1003
+  // Give the display's supply time to come back up after deep sleep:
+  // epaper.begin() resets the controller almost as soon as it enables it.
+  for (int pin : {board::PANEL_ENABLE_PIN, board::ITE_ENABLE_PIN}) {
+    pinMode(pin, OUTPUT);
+    digitalWrite(pin, HIGH);
+  }
+  delay(100);
+#endif
   epaper.begin();
   // The white clear is a cold-boot-only reset of whatever the panel was
   // left showing. A wake from deep sleep is just "redraw", and clearing

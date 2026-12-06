@@ -1,4 +1,4 @@
-# reTerminal E1001 / E1003 daily  dashboard
+# reTerminal E1001 / E1003 Daily Dashboard
 
 Weather & daily schedule dashboard for the Seeed reTerminal E1001 (ESP32-S3, 7.5" 800×480,
 4-level grayscale ePaper) and reTerminal E1003 (10.3" 1872×1404, 16-level
@@ -370,7 +370,9 @@ a long power-off, not needed for routine day-to-day use.
 ## Battery life (deep sleep)
 
 Between refreshes the ESP32-S3 is in deep sleep: CPU and WiFi off, the
-panel's controller asleep (e-paper keeps its image unpowered). Each
+panel's controller asleep (e-paper keeps its image unpowered; on the
+E1003 the display's power enables, GPIO11 and GPIO21, are also held
+low). Each
 scheduled refresh is a wake that reconnects WiFi, fetches, redraws and
 goes straight back to sleep -- about 11 seconds awake out of every
 `REFRESH_MINUTES`, versus the always-awake firmware this replaced, which

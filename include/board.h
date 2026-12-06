@@ -48,6 +48,12 @@ constexpr int SCALE_DEN = 3;
 constexpr int LED_PIN = 16;
 constexpr int BATTERY_ENABLE_PIN = 40;
 
+// Display power enables (Seeed_GFX's TFT_ENABLE and ITE_ENABLE). The
+// library drives them HIGH in epaper.begin() and leaves them there, so
+// main.cpp switches them off for deep sleep.
+constexpr int PANEL_ENABLE_PIN = 11;
+constexpr int ITE_ENABLE_PIN = 21;
+
 #else // E1001
 
 constexpr const char *NAME = "reTerminal E1001";
